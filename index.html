@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>เกมแยกขยะ</title>
+
+<style>
+body{
+    margin:0;
+    font-family:sans-serif;
+    background:linear-gradient(135deg,#74ebd5,#ACB6E5);
+    text-align:center;
+}
+h1{
+    margin:0;
+    padding:18px;
+    background:#0d6efd;
+    color:white;
+}
+.screen{max-width:480px;margin:auto;padding:20px;}
+.box{
+    background:white;
+    border-radius:20px;
+    padding:20px;
+    box-shadow:0 8px 16px rgba(0,0,0,.25);
+}
+button{
+    padding:12px 28px;
+    font-size:16px;
+    border:none;
+    border-radius:25px;
+    background:#0d6efd;
+    color:white;
+    cursor:pointer;
+    margin-top:15px;
+}
+.info{
+    background:white;
+    border-radius:15px;
+    padding:10px;
+    margin:10px auto;
+}
+.card{
+    width:260px;
+    height:260px;
+    margin:20px auto;
+    background:white;
+    border-radius:25px;
+    box-shadow:0 10px 20px rgba(0,0,0,.25);
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+}
+.emoji{font-size:90px;}
+.text{font-size:22px;font-weight:bold;margin-top:10px;}
+
+.piles{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+}
+.pile{
+    padding:15px;
+    border-radius:18px;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+}
+#w{background:#2ecc71;}
+#r{background:#f1c40f;color:#000;}
+#d{background:#e74c3c;}
+#g{background:#3498db;}
+
+.hidden{display:none;}
+.popup{
+    font-size:40px;
+    font-weight:bold;
+    margin-top:20px;
+    animation:pop .4s ease;
+}
+@keyframes pop{
+    from{transform:scale(0);}
+    to{transform:scale(1);}
+}
+</style>
+</head>
+
+<body>
+
+<h1>🗑️ เกมแยกขยะ</h1>
+
+<!-- กติกา -->
+<div id="rule" class="screen">
+<div class="box">
+<h2>📜 กติกาการเล่น</h2>
+<p>🃏 การ์ดขยะ 40 ใบ (ไม่ซ้ำ)</p>
+<p>⏱️ เวลา 2 นาที</p>
+<p>✅ ต้องตอบถูก <b>อย่างน้อย 70%</b> (28 ใบขึ้นไป)</p>
+<p>🏆 ผ่านเกณฑ์ = ชนะ</p>
+<p>❌ ไม่ถึง 70% หรือหมดเวลา = แพ้</p>
+<button onclick="start()">▶️ เริ่มเกม</button>
+</div>
+</div>
+
+<!-- เกม -->
+<div id="game" class="screen hidden">
+<div class="info">
+⏱️ เหลือเวลา: <span id="time">120</span> วินาที |
+คะแนน <span id="score">0</span>/40
+</div>
+
+<div class="card" id="card"></div>
+
+<div class="piles">
+<div class="pile" id="w" onclick="choose('เปียก')">🟢 เปียก</div>
+<div class="pile" id="r" onclick="choose('รีไซเคิล')">🟡 รีไซเคิล</div>
+<div class="pile" id="d" onclick="choose('อันตราย')">🔴 อันตราย</div>
+<div class="pile" id="g" onclick="choose('ทั่วไป')">🔵 ทั่วไป</div>
+</div>
+
+<div id="popup"></div>
+<button onclick="restart()">🔁 เริ่มใหม่</button>
+</div>
+
+<script>
+const TOTAL = 40;
+const PASS_SCORE = 28; // 70%
+
+let wastes = [
+/* เปียก */
+{e:"🍌",t:"กล้วย",type:"เปียก"},
+{e:"🍎",t:"แอปเปิล",type:"เปียก"},
+{e:"🍉",t:"แตงโม",type:"เปียก"},
+{e:"🍚",t:"ข้าว",type:"เปียก"},
+{e:"🍗",t:"ไก่",type:"เปียก"},
+{e:"🍞",t:"ขนมปัง",type:"เปียก"},
+{e:"🍕",t:"พิซซ่า",type:"เปียก"},
+{e:"🍜",t:"บะหมี่",type:"เปียก"},
+{e:"🥭",t:"มะม่วง",type:"เปียก"},
+{e:"🥥",t:"มะพร้าว",type:"เปียก"},
+
+/* รีไซเคิล */
+{e:"🥤",t:"ขวดพลาสติก",type:"รีไซเคิล"},
+{e:"🍾",t:"ขวดแก้ว",type:"รีไซเคิล"},
+{e:"🥫",t:"กระป๋อง",type:"รีไซเคิล"},
+{e:"📦",t:"กล่องกระดาษ",type:"รีไซเคิล"},
+{e:"📄",t:"กระดาษ",type:"รีไซเคิล"},
+{e:"🗞️",t:"หนังสือพิมพ์",type:"รีไซเคิล"},
+{e:"📚",t:"หนังสือเก่า",type:"รีไซเคิล"},
+{e:"🥛",t:"กล่องนม",type:"รีไซเคิล"},
+{e:"🧃",t:"กล่องน้ำผลไม้",type:"รีไซเคิล"},
+{e:"📦",t:"กล่องพัสดุ",type:"รีไซเคิล"},
+
+/* อันตราย */
+{e:"🔋",t:"ถ่านไฟฉาย",type:"อันตราย"},
+{e:"💉",t:"เข็มฉีดยา",type:"อันตราย"},
+{e:"🧪",t:"สารเคมี",type:"อันตราย"},
+{e:"⚠️",t:"ของมีพิษ",type:"อันตราย"},
+{e:"💊",t:"ยาหมดอายุ",type:"อันตราย"},
+{e:"🧴",t:"น้ำยาทำความสะอาด",type:"อันตราย"},
+{e:"🔥",t:"วัตถุไวไฟ",type:"อันตราย"},
+{e:"☣️",t:"สารอันตราย",type:"อันตราย"},
+{e:"🧯",t:"ถังดับเพลิง",type:"อันตราย"},
+{e:"🔌",t:"สายไฟชำรุด",type:"อันตราย"},
+
+/* ทั่วไป */
+{e:"🧻",t:"กระดาษทิชชู่",type:"ทั่วไป"},
+{e:"🍬",t:"ซองขนม",type:"ทั่วไป"},
+{e:"🎈",t:"ลูกโป่ง",type:"ทั่วไป"},
+{e:"🧦",t:"ถุงเท้า",type:"ทั่วไป"},
+{e:"👕",t:"เสื้อผ้าเก่า",type:"ทั่วไป"},
+{e:"🩴",t:"รองเท้าแตะ",type:"ทั่วไป"},
+{e:"🎒",t:"กระเป๋า",type:"ทั่วไป"},
+{e:"📎",t:"คลิปหนีบ",type:"ทั่วไป"},
+{e:"🪀",t:"ของเล่น",type:"ทั่วไป"},
+{e:"📀",t:"แผ่นซีดี",type:"ทั่วไป"}
+];
+
+let i,score,time,timer,over;
+
+function shuffle(){wastes.sort(()=>Math.random()-0.5);}
+function showCard(){
+    i++;
+    card.innerHTML = `
+      <div class="emoji">${wastes[i].e}</div>
+      <div class="text">${wastes[i].t}</div>
+    `;
+}
+function choose(t){
+    if(over) return;
+    if(t === wastes[i].type) score++;
+    scoreSpan.innerText = score;
+    if(i >= TOTAL-1) finish();
+    else showCard();
+}
+function finish(){
+    over = true;
+    clearInterval(timer);
+    if(score >= PASS_SCORE){
+        popup.innerHTML = `<div class="popup">🏆 ชนะแล้ว<br>${score}/40 ผ่านเกณฑ์ 70%</div>`;
+    }else{
+        popup.innerHTML = `<div class="popup">❌ แพ้<br>${score}/40 ไม่ถึง 70%</div>`;
+    }
+}
+function startTimer(){
+    timer = setInterval(()=>{
+        time--;
+        timeSpan.innerText = time;
+        if(time<=0 && !over){
+            over = true;
+            clearInterval(timer);
+            popup.innerHTML = `<div class="popup">❌ แพ้<br>หมดเวลา</div>`;
+        }
+    },1000);
+}
+function start(){
+    rule.classList.add("hidden");
+    game.classList.remove("hidden");
+    restart();
+}
+function restart(){
+    clearInterval(timer);
+    shuffle();
+    i=-1; score=0; time=120; over=false;
+    scoreSpan.innerText=0;
+    timeSpan.innerText=120;
+    popup.innerHTML="";
+    showCard();
+    startTimer();
+}
+
+const card = document.getElementById("card");
+const scoreSpan = document.getElementById("score");
+const timeSpan = document.getElementById("time");
+const popup = document.getElementById("popup");
+</script>
+
+</body>
+</html>
